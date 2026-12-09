@@ -22,9 +22,15 @@ theorem lookup_cons_hit_gap {α β : Type} [BEq α] (k : α) (v : β) (rest : As
     lookup k ((k, v) :: rest) = some v := by
   sorry
 
-/-- 卡点：键表长度与表长一致 -/
+/-- 收口：键表长度与表长一致（逐对归纳，每消去一个键值对，键表与表各长一） -/
 theorem keys_length_gap {α β : Type} (m : Assoc α β) :
     (keys m).length = m.length := by
-  sorry
+  induction m with
+  | nil => rfl
+  | cons p rest ih =>
+      obtain ⟨k, _v⟩ := p
+      have hkeys : keys ((k, _v) :: rest) = k :: keys rest := rfl
+      rw [hkeys]
+      simp only [List.length_cons, ih]
 
 end Lemmastep.MapStep

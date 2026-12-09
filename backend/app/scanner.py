@@ -258,10 +258,14 @@ class ProofWorkspace:
         meta = next((d for d in DRILLS if d["编号"] == code), None)
         if not meta:
             raise ValueError(f"未知演练 {code}")
+        anchor = meta["锚"]
+        # 把本次抽测所在包登记为「触动包」：邻包隔离只豁免触动包自身的收口集合
+        # 变化，其它包（如切到列表阶 P02 抽测时的键值阶 P04）计数结论不得被串改。
+        touch_entry = next((e for e in ENTRIES if e["锚"] == anchor), None)
+        self.set_touch_pack(touch_entry["包"] if touch_entry else None)
         t0 = time.perf_counter()
         fault = 0
         scan = self.full_scan()
-        anchor = meta["锚"]
         if anchor == "*":
             smuggle = scan["统计"]["偷渡句"]
             ok = smuggle == 0 and fault == 0

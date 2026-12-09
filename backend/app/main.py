@@ -39,6 +39,9 @@ class DrillBody(BaseModel):
 
 
 def _gates(extra: dict[str, Any] | None = None) -> dict[str, Any]:
+    # 同轮拨票：门槛评估前把卡点台/对读栏/导出三通道对齐到同一世代，
+    # 保证同一次扫描快照驱动廊、台、导出，不再各报各的世代。
+    compare_ticket.拨同票()
     scan = extra.get("扫描") if extra else None
     if scan is None:
         scan = ws.full_scan()
@@ -48,7 +51,8 @@ def _gates(extra: dict[str, Any] | None = None) -> dict[str, Any]:
     smuggle = int((scan.get("统计") or {}).get("偷渡句") or 0)
     unexpected = len(scan.get("异常条目") or [])
     tear = compare_ticket.同票校验(scan)
-    # 权威账空桩：门槛「异常缺口」跟扫描集合；若实现后改走选定轴
+    # 权威账已选定「扫描」轴：偷渡非零或异常条目非空即整包不过；
+    # 再叠加对读同票撕裂，共同决定「异常缺口」门。
     auth = authority.整包是否过(scan)
     if auth is None:
         gap_ok = unexpected == 0 and not tear
@@ -203,10 +207,10 @@ def history():
 def export_summary():
     scan = ws.full_scan()
     gates = _gates({"扫描": scan})
-    # 导出闸空桩：故意跟门槛脱钩——只要偷渡为 0 就报通过（无视异常缺口）→ 谎绿
+    # 导出闸已接线：摘要通过与门槛全绿同真假（异常缺口/偷渡/进程/耗时任一红即不通过）。
     export_pass = export_gate.摘要是否通过(scan, gates)
-    if export_pass is None:
-        export_pass = int((scan.get("统计") or {}).get("偷渡句") or 0) == 0
+    if export_pass is None:  # 仅保留对未接线桩的防御性回退：与门槛同真假，不再偷渡式谎绿
+        export_pass = all(g["通过"] for g in gates.values())
     lines = [
         "证阶 · 收口摘要",
         f"时间：{time_str()}",
@@ -239,6 +243,7 @@ def export_summary():
 
 
 def time_str() -> str:
-    import time
+    # 带毫秒：收口前/中/后乃至连导三轮的摘要时间戳必须可区分（秒级在快速连导时会撞戳）。
+    from datetime import datetime
 
-    return time.strftime("%Y-%m-%d %H:%M:%S")
+    return datetime.now().strftime("%Y-%m-%d %H:%M:%S.%f")[:-3]
